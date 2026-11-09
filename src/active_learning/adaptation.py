@@ -18,11 +18,12 @@ import pandas as pd
 from scipy.optimize import curve_fit
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import ConstantKernel, RBF, WhiteKernel
-from sklearn.metrics import mean_squared_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.preprocessing import StandardScaler
 
 from ..config_loader import load_config, resolve_path
 from ..modeling import _extract_function
+from ..research import single_axis_split
 
 
 METHODS = ("random", "maximin", "gp_uncertainty", "disagreement", "hybrid")
@@ -128,6 +129,42 @@ def _normalise(values: np.ndarray) -> np.ndarray:
     return (values - np.nanmin(values)) / spread if spread > 0 else np.zeros_like(values)
 
 
+def _adjusted_r2(r2: float, n_observations: int, n_parameters: int) -> float:
+    denominator = n_observations - n_parameters - 1
+    if denominator <= 0:
+        return float("nan")
+    return float(1.0 - (1.0 - r2) * (n_observations - 1) / denominator)
+
+
+def _committee_test_metrics(records: list[dict], fitted: list[np.ndarray | None], test_x: np.ndarray, y_true: np.ndarray) -> dict:
+    inputs = tuple(test_x[:, i] for i in range(test_x.shape[1]))
+    predictions = []
+    adjusted_values = []
+    for record, parameters in zip(records, fitted):
+        if parameters is None:
+            continue
+        try:
+            prediction = np.asarray(_extract_function(record["model_code"])(inputs, *parameters), dtype=float)
+            if not np.all(np.isfinite(prediction)):
+                continue
+            predictions.append(prediction)
+            adjusted_values.append(_adjusted_r2(r2_score(y_true, prediction), len(y_true), len(parameters)))
+        except Exception:
+            continue
+    if not predictions:
+        raise ValueError("No finite committee predictions available for test metrics")
+    ensemble_prediction = np.mean(predictions, axis=0)
+    mse = float(mean_squared_error(y_true, ensemble_prediction))
+    return {
+        "mse": mse,
+        "rmse": float(mse ** 0.5),
+        "mae": float(mean_absolute_error(y_true, ensemble_prediction)),
+        "r2": float(r2_score(y_true, ensemble_prediction)),
+        "mean_equation_adjusted_r2": float(np.nanmean(adjusted_values)) if adjusted_values else float("nan"),
+        "median_equation_adjusted_r2": float(np.nanmedian(adjusted_values)) if adjusted_values else float("nan"),
+    }
+
+
 def _choose(method: str, candidates: np.ndarray, observed: np.ndarray, predictions: np.ndarray,
             y_observed: np.ndarray, scaler: StandardScaler, rng: np.random.Generator) -> tuple[int, dict]:
     if method == "random":
@@ -207,9 +244,8 @@ def run_adaptation(
                     for k in range(acquisition_budget + 1):
                         x_obs, y_obs = _matrix(observed, input_columns), observed[output_column].to_numpy(float)
                         fitted, parameters, failures = _fit_committee(ensemble_records, x_obs, y_obs)
-                        test_prediction = _predict(ensemble_records, fitted, _matrix(test, input_columns)).mean(axis=0)
-                        rmse = float(mean_squared_error(test[output_column], test_prediction) ** 0.5)
-                        all_rows.append({"trial": trial, "source_size": source_size, "ensemble": ensemble_name, "method": method, "acquisitions": k, "rmse": rmse, "parameter_failures": sum(bool(x) for x in failures), "parameters": parameters, "method_key": method_key})
+                        test_metrics = _committee_test_metrics(ensemble_records, fitted, _matrix(test, input_columns), test[output_column].to_numpy(float))
+                        all_rows.append({"trial": trial, "source_size": source_size, "ensemble": ensemble_name, "method": method, "acquisitions": k, **test_metrics, "parameter_failures": sum(bool(x) for x in failures), "parameters": parameters, "method_key": method_key})
                         if k == acquisition_budget:
                             break
                         candidate_x = _matrix(available, input_columns)
@@ -245,6 +281,25 @@ def save_adaptation_result(result: dict, output_dir: str | Path) -> Path:
                 ax.set_title(f"{ensemble}: source n={size}"); ax.set_xlabel("Acquired target observations"); ax.grid(alpha=.25)
             axes[0].set_ylabel("Target RMSE"); axes[-1].legend(fontsize=8)
             fig.tight_layout(); fig.savefig(destination / f"rmse_learning_curves_{ensemble}.png", dpi=180); plt.close(fig)
+            for metric, label, filename in [
+                ("mse", "Target MSE", "mse_learning_curves"),
+                ("r2", "Ensemble target R²", "r2_learning_curves"),
+                ("mean_equation_adjusted_r2", "Mean equation adjusted R²", "adjusted_r2_learning_curves"),
+            ]:
+                if metric not in ensemble_curves:
+                    continue
+                metric_summary = ensemble_curves.groupby(["source_size", "method", "acquisitions"], as_index=False)[metric].agg(["mean", "std"]).reset_index()
+                fig, axes = plt.subplots(1, len(result["settings"]["source_sizes"]), figsize=(16, 4), sharey=True)
+                axes = np.atleast_1d(axes)
+                for ax, size in zip(axes, result["settings"]["source_sizes"]):
+                    part = metric_summary[metric_summary.source_size == size]
+                    for method, group in part.groupby("method"):
+                        ax.plot(group.acquisitions, group["mean"], marker="o", label=method)
+                        spread = group["std"].fillna(0)
+                        ax.fill_between(group.acquisitions, group["mean"] - spread, group["mean"] + spread, alpha=.12)
+                    ax.set_title(f"{ensemble}: source n={size}"); ax.set_xlabel("Acquired target observations"); ax.grid(alpha=.25)
+                axes[0].set_ylabel(label); axes[-1].legend(fontsize=8)
+                fig.tight_layout(); fig.savefig(destination / f"{filename}_{ensemble}.png", dpi=180); plt.close(fig)
     except ImportError:
         pass
     return destination / "experiment.json"
@@ -258,18 +313,24 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=30)
     parser.add_argument("--source-sizes", nargs="+", type=int, default=[10, 15, 20, 30])
     parser.add_argument("--seed", type=int, default=50)
+    parser.add_argument("--acquisition-budget", type=int, default=10)
+    parser.add_argument("--methods", nargs="+", default=list(METHODS))
+    parser.add_argument("--ensembles", nargs="+", default=None, help="Subset of committees to run, e.g. all20")
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     cfg = load_config(args.config)
     frame = pd.read_excel(resolve_path(cfg, cfg["dataset"]["file"]))
     equation_path = resolve_path(cfg, args.equations)
     records = load_equation_committee(equation_path, count=20)
-    checkpoint_path = equation_path.parent.parent / "grid_checkpoint.json"
-    if checkpoint_path.exists():
-        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-        task = next(iter(checkpoint["tasks"].values()))
-        records = attach_source_validation_predictions(records, frame, cfg["input_columns"], task["split"]["validation"])
-    result = run_adaptation(frame, records, cfg["input_columns"], cfg["output_column"], source_axis=cfg["input_columns"][0], source_max=7.333333333333333, target_axis=cfg["input_columns"][0], target_value=8.0, source_sizes=tuple(args.source_sizes), trials=2 if args.smoke else args.trials, seed=args.seed, ensembles=build_ensembles(records))
+    split = single_axis_split(frame, cfg["input_columns"][0], holdout_levels=1, validation_fraction=.25, random_state=50)
+    records = attach_source_validation_predictions(records, frame, cfg["input_columns"], list(split.validation_indices))
+    available_ensembles = build_ensembles(records)
+    if args.ensembles is not None:
+        unknown = [name for name in args.ensembles if name not in available_ensembles]
+        if unknown:
+            raise ValueError(f"Unknown ensemble(s): {unknown}. Choose from {sorted(available_ensembles)}")
+        available_ensembles = {name: available_ensembles[name] for name in args.ensembles}
+    result = run_adaptation(frame, records, cfg["input_columns"], cfg["output_column"], source_axis=cfg["input_columns"][0], source_max=7.333333333333333, target_axis=cfg["input_columns"][0], target_value=8.0, source_sizes=tuple(args.source_sizes), trials=2 if args.smoke else args.trials, acquisition_budget=args.acquisition_budget, methods=tuple(args.methods), seed=args.seed, ensembles=available_ensembles)
     print(f"Saved {save_adaptation_result(result, resolve_path(cfg, args.output_dir))}")
 
 

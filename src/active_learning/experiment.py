@@ -185,6 +185,7 @@ def run_active_learning_grid(
     all_outputs: bool = False,
     use_multistage: bool = True,
     make_plots: bool = True,
+    axis: str | None = None,
     log=print,
 ) -> dict:
     """Generate committees and disagreement maps for every output and axis.
@@ -208,14 +209,18 @@ def run_active_learning_grid(
             raise ValueError(f"Unknown configured output: {target_output}")
     inputs = cfg["variables"]["inputs"]
     input_columns = [item["column"] for item in inputs]
+    axes = input_columns if axis is None else [axis]
+    unknown_axes = [item for item in axes if item not in input_columns]
+    if unknown_axes:
+        raise ValueError(f"Unknown active-learning axis: {unknown_axes}. Choose from {input_columns}")
     for output in outputs:
-        for axis in input_columns:
-            task_id = f"{output['symbol']}__{axis}"
+        for task_axis in axes:
+            task_id = f"{output['symbol']}__{task_axis}"
             task_cfg = _target_config(cfg, output)
             task_retrieve = retrieve_factory(task_cfg) if retrieve_factory is not None else retrieve
             if task_retrieve is None:
                 raise ValueError("Provide retrieve or retrieve_factory for literature-conditioned generation")
-            data, split = _task_data(frame, input_columns, output["column"], axis, holdout_levels=holdout_levels, validation_fraction=validation_fraction, seed=seed)
+            data, split = _task_data(frame, input_columns, output["column"], task_axis, holdout_levels=holdout_levels, validation_fraction=validation_fraction, seed=seed)
             log(f"[active learning] {task_id}: running {'Phase 1 -> Phase 3' if use_multistage else 'initial'} generation")
             if use_multistage:
                 summary_p1, phase1_results = modeling.phase1(client, task_cfg, task_retrieve, data, log=log)
@@ -240,7 +245,7 @@ def run_active_learning_grid(
             candidates = archive["all_candidates"]
             task_result = {
                 "output": output,
-                "axis": axis,
+                "axis": task_axis,
                 "split": {"train": list(split.train_indices), "validation": list(split.validation_indices), "test": list(split.test_indices)},
                 "pca_diagnostic": pca_target_diagnostic(data),
                 "archive": archive,
@@ -254,7 +259,7 @@ def run_active_learning_grid(
                 predictions = np.asarray(evaluation["predictions"], dtype=float)
                 disagreement = rank_by_disagreement(predictions, metric="paper_ibmd", tau=tau)
                 disagreement_view = build_pca_disagreement_frame(
-                    data, predictions, input_columns, output["column"], axis, tau=tau
+                    data, predictions, input_columns, output["column"], task_axis, tau=tau
                 )
                 if make_plots:
                     plot_paths = plot_pca_disagreement(

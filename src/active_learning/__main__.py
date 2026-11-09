@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--committee-sizes", nargs="+", type=int, default=None)
     parser.add_argument("--holdout-levels", type=int, default=1)
     parser.add_argument("--target-output", default=None, help="Configured output symbol/name/column; defaults to variables.output")
+    parser.add_argument("--axis", default=None, help="Run only one configured input as the holdout axis")
     parser.add_argument("--all-outputs", action="store_true", help="Run every configured output instead of only variables.output")
     parser.add_argument("--output", default=None, help="Output JSON path")
     args = parser.parse_args()
@@ -42,6 +43,7 @@ def main() -> None:
         generation_count=generation_count,
         criterion=criterion,
         target_output=target_output,
+        axis=args.axis,
         all_outputs=args.all_outputs,
         use_multistage=True,
         holdout_levels=args.holdout_levels,
