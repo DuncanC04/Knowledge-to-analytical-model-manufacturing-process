@@ -1,0 +1,42 @@
+data:
+  workbook: data/original/FLIPMM.xlsx
+  inputs:
+    WS: WaterSpeed (m/s)
+    P: PulseEnergy (microJ)
+    F: Frequency (kHz)
+    SS: ScanningSpeed (mm/s)
+  outputs:
+    W: Width (micrometer)
+    D: Depth (micrometer)
+    MRR: MRR (cubic micrometer per sec)
+    HAZ: HAZ (micrometer)
+oracle:
+  kernel: thin_plate_spline
+  smoothing: 0.001
+  degree: 1
+domains:
+  interpolation: [0.4, 0.6]
+  extrapolation: [0.8, 1.0]
+sampling:
+  generation_seed: 50
+  generation_size: 25
+  initial_fitting_sizes: [25, 50, 75, 100]
+  evaluation_seed: 509
+evaluation:
+  overall_points: 10000
+  source_points: 5000
+  target_points: 5000
+acquisition:
+  sobol_points: 16384
+  local_starts: 10
+  minimum_distance: 0.001
+  budget: 10
+gp:
+  restarts: 2
+  jitter: [0.00000001, 0.000001, 0.0001]
+llm:
+  model: gpt-6-luna
+  reasoning_effort: none
+  budget_usd: 10
+  input_usd_per_million: 0.10
+  output_usd_per_million: 0.50

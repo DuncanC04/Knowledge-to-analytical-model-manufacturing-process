@@ -1,0 +1,22 @@
+<section id="input-holdout-ranges">
+  <style>
+    #input-holdout-ranges { display: grid; gap: 1em; }
+    #input-holdout-ranges .bands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: .35em; }
+    #input-holdout-ranges .bands span { padding: .5em .2em; text-align: center; background: var(--muted); color: var(--muted-foreground); }
+    #input-holdout-ranges .bands .held { background: color-mix(in srgb, var(--viz-series-1) 25%, var(--background)); color: var(--foreground); }
+  </style>
+  <h2>Example holdout ranges for one input</h2>
+  <div>
+    <h3>Interpolation along x₁</h3>
+    <div class="bands" role="img" aria-label="The middle third of x1 is held out, with the lower and upper thirds available for training and validation.">
+      <span>Lower third</span><span class="held">Middle third<br>Held out</span><span>Upper third</span>
+    </div>
+  </div>
+  <div>
+    <h3>Extrapolation along x₁</h3>
+    <div class="bands" role="img" aria-label="The upper third of x1 is held out, with the lower and middle thirds available for training and validation.">
+      <span>Lower third</span><span>Middle third</span><span class="held">Upper third<br>Held out</span>
+    </div>
+  </div>
+  <p class="text-small text-muted">Each band spans the other three inputs.</p>
+</section>

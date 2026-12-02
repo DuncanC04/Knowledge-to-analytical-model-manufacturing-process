@@ -1,0 +1,15 @@
+base: base.yaml
+smoke:
+  scenario: P-interpolation
+  output: MRR
+  acquisition_seed: 812
+  acquisitions: 2
+evaluation:
+  overall_points: 128
+  source_points: 128
+  target_points: 128
+acquisition:
+  sobol_points: 1024
+  local_starts: 3
+gp:
+  restarts: 0
