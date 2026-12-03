@@ -1,0 +1,13 @@
+base: mrr_pilot.yaml
+llm:
+  max_output_tokens: 12000
+  candidates_per_request: 20
+generation:
+  initial_candidates: 50
+  initial_refinement_candidates: 20
+  sequential_refinement_candidates: 10
+fitting:
+  initial_multistarts: 10
+  sequential_additional_multistarts: 5
+gp:
+  restarts: 2

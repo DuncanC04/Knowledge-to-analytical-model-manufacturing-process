@@ -1,0 +1,16 @@
+base: refinement_smoke.yaml
+pilot:
+  scenarios: [P-interpolation, P-extrapolation]
+  acquisition_methods: [gp_uncertainty, coefficient_disagreement, refinement_disagreement]
+smoke:
+  output: MRR
+  acquisitions: 10
+evaluation:
+  overall_points: 10000
+  target_points: 5000
+  source_points: 5000
+acquisition:
+  sobol_points: 16384
+  local_starts: 10
+diversity:
+  probe_points: 2048

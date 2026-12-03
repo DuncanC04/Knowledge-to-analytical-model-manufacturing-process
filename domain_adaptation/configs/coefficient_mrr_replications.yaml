@@ -1,0 +1,4 @@
+base: coefficient_benchmark.yaml
+coefficient_study:
+  initial_fitting_sizes: [50]
+  coverage_seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]

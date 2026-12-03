@@ -34,6 +34,26 @@ acquisition:
 gp:
   restarts: 2
   jitter: [0.00000001, 0.000001, 0.0001]
+fitting:
+  initial_multistarts: 10
+  sequential_additional_multistarts: 5
+  maximum_parameters: 8
+  parameter_bound: 1000000000
+  max_evaluations: 500
+  target_weight: 0.2
+  maximum_absolute_prediction: 1000000000000
+diversity:
+  maximum_structural_similarity: 0.8
+  minimum_normalized_prediction_difference: 0.05
+  probe_points: 2048
+  probe_seed: 57
+  retained_population: 20
+  active_ensemble_size: 5
+generation:
+  initial_candidates: 50
+  initial_refinement_rounds: 3
+  initial_refinement_candidates: 20
+  sequential_refinement_candidates: 10
 llm:
   model: gpt-6-luna
   reasoning_effort: none

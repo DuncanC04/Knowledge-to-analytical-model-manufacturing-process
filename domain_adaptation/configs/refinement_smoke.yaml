@@ -1,0 +1,8 @@
+base: analytical_smoke.yaml
+smoke:
+  acquisition_method: refinement_disagreement
+  sequential_expressions:
+    - a0 + a1 * F * WS
+    - a0 + a1 * SS**2
+generation:
+  sequential_refinement_candidates: 2

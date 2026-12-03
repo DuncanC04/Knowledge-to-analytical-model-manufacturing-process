@@ -1,0 +1,9 @@
+base: mrr_pilot_live.yaml
+pilot:
+  literature_context_file: artifacts/legacy_retrieval/MRR.json
+llm:
+  prompt_profile: legacy
+  prompt_version: 2
+  maximum_parameters: 12
+fitting:
+  maximum_parameters: 12

@@ -1,0 +1,22 @@
+base: gp_smoke.yaml
+smoke:
+  acquisition_method: coefficient_disagreement
+  initial_expressions:
+    - a0 + a1 * P
+    - a0 + a1 * F
+    - a0 + a1 * SS
+    - a0 + a1 * WS
+    - a0 + a1 * P * F
+    - a0 + a1 * P**2
+  refinement_expressions:
+    - a0 + a1 * P * SS
+    - a0 + a1 * F**2
+    - a0 + a1 * P * WS
+generation:
+  initial_candidates: 6
+  initial_refinement_candidates: 3
+fitting:
+  initial_multistarts: 2
+  sequential_additional_multistarts: 1
+diversity:
+  probe_points: 128

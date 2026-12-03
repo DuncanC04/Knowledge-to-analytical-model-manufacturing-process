@@ -1,0 +1,8 @@
+base: mrr_pilot_legacy.yaml
+coefficient_study:
+  outputs: [MRR]
+  scenarios: [P-interpolation, P-extrapolation]
+  initial_fitting_sizes: [25, 50]
+  coverage_seeds: [101]
+  random_acquisition_seeds: [201]
+  acquisition_methods: [gp_uncertainty, coefficient_disagreement, random]

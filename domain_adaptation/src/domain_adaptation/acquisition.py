@@ -16,6 +16,17 @@ class Selection:
     fallback: bool
 
 
+def random_acquisition(scenario, observed, minimum_distance, rng):
+    """Sample uniformly from the feasible target region by rejection."""
+    for _ in range(1024):
+        candidates = rng.random((256, observed.shape[1]))
+        candidates = candidates[scenario.target(candidates)]
+        eligible = (cdist(candidates, observed).min(axis=1) >= minimum_distance)
+        if eligible.any():
+            return Selection(candidates[np.flatnonzero(eligible)[0]], None, 0, False)
+    raise RuntimeError("Random acquisition could not find a feasible point")
+
+
 def optimize_acquisition(score, scenario, observed, settings, seed):
     dimensions = observed.shape[1]
     count = settings["sobol_points"]
