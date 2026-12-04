@@ -1,4 +1,4 @@
-"""Bounded weighted least squares and greedy diverse population selection."""
+"""Bounded least squares and greedy diverse population selection."""
 
 from dataclasses import dataclass
 
@@ -6,7 +6,6 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from .equations import Equation, parse_equation
-from .regression import observation_weights
 
 
 @dataclass
@@ -33,15 +32,14 @@ def fit_equation(equation, candidate, points, values, source_size, probes, setti
     default = np.array([specs.get(name, {}).get("initial", 1.0) for name in equation.parameters])
     if not np.isfinite([lower, upper, default]).all() or np.any(lower >= upper):
         raise ValueError("Invalid parameter bounds or initial values")
-    weights = observation_weights(source_size, len(values) - source_size, settings["target_weight"])
-    sqrt_weights = np.sqrt(weights)
+    residual_scale = np.sqrt(1 / len(values))
     scale = max(float(np.std(values[:source_size])), np.finfo(float).eps)
     ceiling = settings["maximum_absolute_prediction"]
 
     def residual(coefficients):
         delta = equation.predict(points, coefficients) - values
         delta = np.where(np.isfinite(delta), delta, ceiling)
-        return np.clip(delta, -ceiling, ceiling) * sqrt_weights / scale
+        return np.clip(delta, -ceiling, ceiling) * residual_scale / scale
 
     if warm is None:
         trials = [default]
@@ -72,7 +70,7 @@ def fit_equation(equation, candidate, points, values, source_size, probes, setti
                for p in (prediction, probe_prediction)):
             continue
         delta = prediction - values
-        loss = float(weights @ delta**2)
+        loss = float(np.mean(delta**2))
         if best is None or loss < best.loss:
             best = FittedEquation(equation, candidate, coefficients, loss, delta, probe_prediction)
     if best is None:

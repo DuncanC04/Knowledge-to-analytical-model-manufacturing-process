@@ -31,7 +31,8 @@ def run_coefficient_study(config, oracle, groups, root, *, name, log=print):
     for path in sorted(archive.glob("*.json")):
         artifact = json.loads(path.read_text(encoding="utf-8"))
         provenance = artifact["provenance"]
-        if provenance["model"] == config["llm"]:
+        if (provenance["model"] == config["llm"]
+                and provenance["fitting"] == config["fitting"]):
             portfolios[provenance["output"], provenance["scenario"]].append(artifact)
     keys = {(output, scenario.identifier) for output, scenario, *_ in groups}
     missing = sorted(key for key in keys if len(portfolios[key]) != 1)

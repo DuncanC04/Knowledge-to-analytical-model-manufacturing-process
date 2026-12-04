@@ -67,7 +67,7 @@ def diagnostics(model, source_size, source_values=None):
         "id": model.equation.identifier,
         "expression": model.equation.expression,
         "coefficients": dict(zip(model.equation.parameters, model.coefficients.tolist(), strict=True)),
-        "weighted_mse": model.loss,
+        "fit_mse": model.loss,
         "source_mse": float(np.mean(source**2)),
         "target_mse": float(np.mean(target**2)) if len(target) else None,
         "source_mean_residual": float(np.mean(source)),

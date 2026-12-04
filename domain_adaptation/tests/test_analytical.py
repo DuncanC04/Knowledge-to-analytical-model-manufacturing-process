@@ -20,7 +20,7 @@ def test_restricted_grammar_and_structural_equivalence():
             parse_equation(expression, ["x"], 8)
 
 
-def test_weighted_fit_and_sample_variance():
+def test_ordinary_fit_and_sample_variance():
     config = load_config(Path("configs/analytical_smoke.yaml"))
     x = np.arange(1, 7, dtype=float)[:, None]
     y = 3 + 2 * x[:, 0]
@@ -33,6 +33,18 @@ def test_weighted_fit_and_sample_variance():
     np.testing.assert_allclose(
         disagreement(models, x), (models[0].predict(x) - models[1].predict(x))**2 / 2
     )
+
+    # The two target observations enter the same loss as the first four.
+    conflicting_values = y.copy()
+    conflicting_values[-2:] += 3
+    models, rejected = rank_population(
+        [{"expression": "a0 + a1*x"}], ["x"], x, conflicting_values, 4, x,
+        config["fitting"], np.random.default_rng(10),
+    )
+    assert not rejected
+    expected = np.linalg.lstsq(np.column_stack((np.ones(len(x)), x)), conflicting_values,
+                               rcond=None)[0]
+    np.testing.assert_allclose(models[0].coefficients, expected, atol=1e-8)
 
 
 @pytest.mark.parametrize("legacy", [False, True])

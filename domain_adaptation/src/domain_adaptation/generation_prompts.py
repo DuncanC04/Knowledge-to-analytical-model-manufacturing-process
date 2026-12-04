@@ -39,7 +39,7 @@ def instructions_for(request, default):
         "Use the fitted coefficients, source MSE, source adjusted R², and residual diagnostics "
         "to decide which terms to keep or change. Source adjusted R² compares the observed "
         "fit after accounting for the number of fitted coefficients. "
-        "Use weighted MSE to judge performance across source and acquired data when both exist. "
+        "Use fit MSE to judge performance across the observed data. "
         "Generate improved equations by combining or modifying operations in these models. "
         "For example, replace division with multiplication when justified, combine terms from "
         "strong parents, introduce separate squared terms or interactions to address systematic "

@@ -40,7 +40,6 @@ fitting:
   maximum_parameters: 8
   parameter_bound: 1000000000
   max_evaluations: 500
-  target_weight: 0.2
   maximum_absolute_prediction: 1000000000000
 diversity:
   maximum_structural_similarity: 0.8

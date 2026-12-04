@@ -51,7 +51,7 @@ def main():
     oracle = Oracle(workbook, data["inputs"], data["outputs"], config["oracle"])
     if args.command == "coefficient-study":
         try:
-            run_coefficient_study(config, oracle, groups, root, name=args.config.stem)
+            run_coefficient_study(config, oracle, groups, root, name=f"{args.config.stem}_ordinary")
         except (ValueError, RuntimeError) as error:
             parser.exit(1, f"{error}\n")
         return

@@ -1,3 +1,4 @@
 base: mrr_pilot_legacy.yaml
 pilot:
   refine_coefficient_trajectory: true
+  result_suffix: ordinary

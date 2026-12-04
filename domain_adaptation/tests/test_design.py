@@ -4,7 +4,6 @@ import pytest
 from domain_adaptation.acquisition import optimize_acquisition
 from domain_adaptation.domains import Bounds, scenarios
 from domain_adaptation.evaluation import Evaluator
-from domain_adaptation.regression import observation_weights
 from domain_adaptation.sampling import evaluation_designs, source_design
 
 
@@ -58,10 +57,7 @@ def test_evaluation_keeps_labels_out_of_prediction_and_excludes_observed_rows():
     assert query_counts == [3]
 
 
-def test_domain_weighting_and_continuous_acquisition():
-    weights = observation_weights(25, 3)
-    assert weights[:25].sum() == pytest.approx(0.8)
-    assert weights[25:].sum() == pytest.approx(0.2)
+def test_continuous_acquisition():
     scenario = next(scenarios("ab", {"interpolation": (0.4, 0.6)}))
     goal = np.array([0.52, 0.83])
     observed = np.array([[0.1, 0.1], [0.51, 0.83]])

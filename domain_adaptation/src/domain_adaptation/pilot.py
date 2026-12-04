@@ -43,6 +43,8 @@ def run_pilot(config, oracle, partitions, root, *, live=False, initial_only=Fals
         study += "_legacy"
     artifact_root = root / "artifacts" / study
     result_study = study + "_initial" if initial_only else study
+    if suffix := config["pilot"].get("result_suffix"):
+        result_study += f"_{suffix}"
     cache = artifact_root / "llm_cache"
 
     if live:
